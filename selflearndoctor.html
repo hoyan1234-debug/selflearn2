@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>語文自學活動 - 看中醫 (更新版)</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #FFF; color: #000;
+            font-family: "Kaiti TC", "BiauKai", "楷體-繁", "STKaiti", "標楷體", "DFKai-SB", serif !important;
+            overflow: hidden; touch-action: manipulation;
+        }
+
+        .screen {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            flex-direction: column; align-items: center; justify-content: center;
+            background-color: #FFF; z-index: 10;
+        }
+
+        .active { display: flex !important; }
+
+        .back-btn {
+            position: fixed; top: 20px; left: 20px;
+            background: #CC0000; color: white; border: 4px solid white;
+            padding: 10px 20px; font-size: 1.5rem; border-radius: 15px;
+            cursor: pointer; z-index: 9999;
+            font-family: inherit;
+        }
+
+        /* 主選單色彩 */
+        .menu-container { display: flex; width: 95%; height: 60%; gap: 20px; }
+        .menu-card {
+            flex: 1; border: 10px solid; border-radius: 40px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; background: #F8F8F8;
+        }
+        .card-writing { border-color: #DAA520; color: #8B4513; }
+        .card-selection { border-color: #C71585; color: #C71585; }
+        .card-ebook { border-color: #008B8B; color: #008B8B; }
+
+        .menu-icon { font-size: 8rem; margin-bottom: 15px; }
+        .menu-label { font-size: 3.5rem; font-weight: bold; }
+
+        /* 寫字區域：白底黑框 */
+        #writing-wrapper { 
+            position: relative; width: 500px; height: 500px; background: #FFFFFF; border: 5px solid #000;
+        }
+        canvas { touch-action: none; }
+
+        /* 選詞二選一排版：使用相片字 */
+        .selection-container { display: flex; width: 95%; gap: 20px; height: 65%; }
+        .word-btn {
+            flex: 1; border-radius: 40px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; padding: 25px; box-sizing: border-box;
+            border: 12px solid rgba(0,0,0,0.1);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        
+        /* 物件相片 */
+        .word-btn .object-img { 
+            max-height: 45%; max-width: 90%; 
+            object-fit: contain; margin-bottom: 15px; 
+        }
+
+        /* 相片字 (Word Photo) */
+        .word-btn .word-photo-img { 
+            max-height: 50%; max-width: 95%; 
+            object-fit: contain;
+            border-radius: 10px;
+        }
+
+        /* 難度模式下，相片字放大 */
+        .hard-mode-photo {
+            max-height: 85% !important;
+            max-width: 95% !important;
+        }
+
+        .controls { margin-top: 30px; display: flex; gap: 30px; z-index: 100; }
+        .btn-green {
+            background: #008000; color: #FFF; border: 5px solid #006400;
+            padding: 15px 40px; font-size: 2.5rem; border-radius: 20px; cursor: pointer;
+            font-family: inherit;
+        }
+        .next-btn { background: #FFD700 !important; color: #000 !important; border: 5px solid #DAA520 !important; }
+
+        #difficulty-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.9); z-index: 1000;
+            flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+        }
+        .diff-btn { width: 60%; padding: 40px; font-size: 4rem; border-radius: 30px; border: 10px solid #008000; background: #FFF; color: #008000; cursor: pointer; font-family: inherit;}
+
+        /* 曉宏飛機讚賞圖層 */
+        #plane-reward-layer { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(255,255,255,0.5); z-index: 5000; pointer-events: none;
+        }
+        #hiuwang-plane { 
+            position: fixed; max-width: 800px; max-height: 600px; pointer-events: none; transition: none;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="main-back" class="back-btn" style="display:none;" onclick="location.reload()">返回主頁</button>
+
+    <div id="screen-menu" class="screen active">
+        <h1 style="position:absolute; top:30px; font-size:4.5rem; color:#8B0000;">語文自學活動</h1>
+        <div class="menu-container">
+            <div class="menu-card card-writing" onclick="startWriting()">
+                <div class="menu-icon">✍️</div>
+                <div class="menu-label">寫字</div>
+            </div>
+            <div class="menu-card card-selection" onclick="showDifficulty()">
+                <div class="menu-icon">📖</div>
+                <div class="menu-label">選詞</div>
+            </div>
+            <div class="menu-card card-ebook" onclick="openEBook()">
+                <div class="menu-icon">📚</div>
+                <div class="menu-label">電子書</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="difficulty-overlay">
+        <h1 style="font-size:4rem; color:#008000;">請選擇難度</h1>
+        <button class="diff-btn" onclick="startSelection('easy')">圖字卡 (易)</button>
+        <button class="diff-btn" onclick="startSelection('hard')" style="border-color:#C71585; color:#C71585;">純字卡 (難)</button>
+    </div>
+
+    <div id="screen-writing" class="screen">
+        <div id="writing-wrapper"><canvas id="paint-canvas" width="500" height="500"></canvas></div>
+        <div class="controls">
+            <button class="btn-green" onclick="speakWriting()">👂 聽</button>
+            <button class="btn-green next-btn" onclick="nextWord()">下一個</button>
+        </div>
+    </div>
+
+    <div id="screen-selection" class="screen">
+        <div class="selection-container" id="selection-options"></div>
+        <div class="controls">
+            <button class="btn-green" onclick="speakSentence()">👂 聽</button>
+        </div>
+    </div>
+
+    <div id="plane-reward-layer">
+        <img id="hiuwang-plane" src="hiuwangwithaeroplane.png" alt="曉宏與飛機">
+    </div>
+
+    <script>
+        // 寫字清單
+        const writingList = [
+            { char: "中", spell: "中。中醫嘅中。中。" },
+            { char: "西", spell: "西。西醫嘅西。西。" },
+            { char: "針", spell: "針。針灸嘅針。針。" },
+            { char: "苦", spell: "苦。中藥好苦嘅苦。苦。" }
+        ];
+
+        // 選詞清單：物件相片與相片字精準對應
+        const quizList = [
+            { w: "中藥", img: "中藥.jpg", txtImg: "中藥字.jpg", s: "生病了，可以吃中藥。" },
+            { w: "手腕", img: "手腕.png", txtImg: "手腕字.jpg", s: "醫生把手指放在我的手腕上。" },
+            { w: "把脈", img: "把脈.jpg", txtImg: "把脈字.jpg", s: "中醫為病人把脈。" },
+            { w: "針灸", img: "針灸.jpg", txtImg: "針灸字.jpg", s: "中醫用針灸治療病人。" },
+            { w: "藥水", img: "藥水.jpg", txtImg: "藥水字.jpg", s: "生病了要喝藥水。" },
+            { w: "中醫", img: "中醫.jpg", txtImg: "中醫字.jpg", s: "中醫為我診症。" },
+            { w: "藥丸", img: "藥丸.jpg", txtImg: "藥丸字.jpg", s: "這顆藥丸要配水吃。" }
+        ];
+
+        const optColors = ["#0047AB", "#ED872D", "#008080", "#C62828", "#6A1B9A"];
+        let curW = 0, curS = 0, isProcessing = false, gameMode = 'easy';
+        const synth = window.speechSynthesis;
+
+        function openEBook() {
+            window.open("https://www.canva.com/design/DAHCfRUtRcI/UE7l2aB9gBNbZxOHZ_7dLQ/edit?utm_content=DAHCfRUtRcI&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton", "_blank");
+        }
+
+        function speak(t, callback) {
+            synth.cancel();
+            const n = new SpeechSynthesisUtterance(t);
+            n.lang = 'zh-HK'; n.rate = 0.5;
+            if (callback) n.onend = callback;
+            synth.speak(n);
+        }
+
+        function startWriting() {
+            document.getElementById('screen-menu').classList.remove('active');
+            document.getElementById('main-back').style.display = 'block';
+            document.getElementById('screen-writing').classList.add('active');
+            curW = 0; setupCanvas(); renderWriting();
+        }
+
+        function showDifficulty() { document.getElementById('difficulty-overlay').style.display = 'flex'; }
+
+        function startSelection(mode) {
+            gameMode = mode;
+            document.getElementById('difficulty-overlay').style.display = 'none';
+            document.getElementById('screen-menu').classList.remove('active');
+            document.getElementById('main-back').style.display = 'block';
+            document.getElementById('screen-selection').classList.add('active');
+            curS = 0; renderSelection();
+        }
+
+        // 慢速曉宏飛機 (4秒)
+        function playPlaneReward(callback) {
+            const rewardLayer = document.getElementById('plane-reward-layer');
+            const planeImg = document.getElementById('hiuwang-plane');
+            const winW = window.innerWidth, winH = window.innerHeight;
+            const routes = [
+                { start: { left: -winW, top: winH*0.2 }, end: { left: winW, top: winH*0.2 }, angle: 10 },
+                { start: { left: winW, top: winH*0.3 }, end: { left: -winW, top: winH*0.3 }, angle: -5 },
+                { start: { left: -winW, top: winH*0.8 }, end: { left: winW, top: 0 }, angle: -20 },
+                { start: { left: winW, top: winH*0.8 }, end: { left: -winW, top: -winH*0.2 }, angle: 15 }
+            ];
+            const route = routes[Math.floor(Math.random() * routes.length)];
+            rewardLayer.style.display = 'block';
+            planeImg.style.transition = 'none';
+            planeImg.style.left = route.start.left + 'px';
+            planeImg.style.top = route.start.top + 'px';
+            planeImg.style.transform = `rotate(${route.angle}deg)`;
+            
+            try {
+                const audioCtx = new (AudioContext || webkitAudioContext)();
+                const noise = audioCtx.createBufferSource();
+                const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 4.5, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+                noise.buffer = buffer;
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.5);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 3.8);
+                noise.connect(gain); gain.connect(audioCtx.destination);
+                noise.start();
+            } catch(e) {}
+            speak("好叻啊答啱。");
+            setTimeout(() => {
+                planeImg.style.transition = 'all 4.0s linear'; 
+                planeImg.style.left = route.end.left + 'px';
+                planeImg.style.top = route.end.top + 'px';
+            }, 50);
+            setTimeout(() => { rewardLayer.style.display = 'none'; if(callback) callback(); }, 4500);
+        }
+
+        // --- 寫字功能 ---
+        const canvas = document.getElementById('paint-canvas');
+        const ctx = canvas.getContext('2d');
+        let painting = false;
+
+        function setupCanvas() {
+            const getPos = e => {
+                const r = canvas.getBoundingClientRect();
+                return [(e.clientX || e.touches[0].clientX) - r.left, (e.clientY || e.touches[0].clientY) - r.top];
+            };
+            canvas.addEventListener('touchstart', e => {
+                painting = true; ctx.beginPath();
+                const [x,y] = getPos(e); ctx.moveTo(x,y);
+                ctx.strokeStyle = "#000000"; ctx.lineWidth = 18; ctx.lineCap = "round";
+                e.preventDefault(); 
+            }, {passive: false});
+            canvas.addEventListener('touchmove', e => {
+                if(!painting) return;
+                const [x,y] = getPos(e); ctx.lineTo(x,y); ctx.stroke();
+                e.preventDefault();
+            }, {passive: false});
+            window.addEventListener('touchend', () => painting = false);
+            canvas.onmousedown = e => {
+                painting = true; ctx.beginPath();
+                const [x,y] = getPos(e); ctx.moveTo(x,y);
+                ctx.strokeStyle = "#000000"; ctx.lineWidth = 18; ctx.lineCap = "round";
+            };
+            canvas.onmousemove = e => {
+                if(!painting) return;
+                const [x,y] = getPos(e); ctx.lineTo(x,y); ctx.stroke();
+            };
+            window.onmouseup = () => painting = false;
+        }
+
+        function renderWriting() {
+            ctx.clearRect(0,0,500,500);
+            const currentChar = writingList[curW].char;
+            ctx.font = '450px "Kaiti TC", "BiauKai", "楷體-繁", "STKaiti", "標楷體", "DFKai-SB", serif'; 
+            ctx.fillStyle = "#FF0000"; 
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(currentChar, 250, 260); 
+            speakWriting();
+        }
+
+        function speakWriting() { speak(writingList[curW].spell); }
+
+        function nextWord() {
+            if(isProcessing) return; 
+            isProcessing = true;
+            playPlaneReward(() => {
+                curW = (curW + 1) % writingList.length;
+                renderWriting();
+                isProcessing = false;
+            });
+        }
+
+        // --- 選詞二選一 ---
+        function renderSelection() {
+            isProcessing = false;
+            const q = quizList[curS];
+            const area = document.getElementById('selection-options');
+            area.innerHTML = '';
+            let wrongIdx;
+            do { wrongIdx = Math.floor(Math.random()*quizList.length); } while(wrongIdx === curS);
+            const colors = [...optColors].sort(() => Math.random() - 0.5);
+            const options = [q, quizList[wrongIdx]].sort(() => Math.random()-0.5);
+
+            options.forEach((item, index) => {
+                const b = document.createElement('button');
+                b.className = 'word-btn';
+                b.style.backgroundColor = colors[index];
+
+                if(gameMode === 'easy') {
+                    const objectImg = document.createElement('img');
+                    objectImg.src = item.img;
+                    objectImg.className = 'object-img';
+                    b.appendChild(objectImg);
+                }
+
+                const wordPhoto = document.createElement('img');
+                wordPhoto.src = item.txtImg;
+                wordPhoto.className = 'word-photo-img';
+                if(gameMode === 'hard') {
+                    wordPhoto.classList.add('hard-mode-photo');
+                }
+                b.appendChild(wordPhoto);
+
+                b.onclick = () => {
+                    if(isProcessing) return;
+                    if(item.w === q.w) {
+                        isProcessing = true;
+                        playPlaneReward(() => { curS = (curS + 1) % quizList.length; renderSelection(); });
+                    } else { speak(item.w); }
+                };
+                area.appendChild(b);
+            });
+            speakSentence();
+        }
+
+        function speakSentence() { 
+            const q = quizList[curS];
+            speak(q.s + "。" + q.w + "。" + q.w + "。"); 
+        }
+    </script>
+</body>
+</html>
